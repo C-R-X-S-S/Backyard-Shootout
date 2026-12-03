@@ -23,6 +23,7 @@ button{font:inherit;color:inherit}
   padding:max(18px,env(safe-area-inset-top)) 16px max(18px,env(safe-area-inset-bottom));overflow-y:auto;touch-action:pan-y}
 .screen.dim{background:linear-gradient(180deg,rgba(12,20,58,.25) 0%,rgba(12,20,58,.55) 45%,rgba(10,16,46,.92) 100%)}
 .screen.solid{background:rgba(10,16,46,.86);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px)}
+#scResult.over{background:linear-gradient(180deg,rgba(10,16,46,.86) 0%,rgba(10,16,46,.74) 45%,rgba(10,16,46,.3) 75%,rgba(10,16,46,.55) 100%);-webkit-backdrop-filter:none;backdrop-filter:none}
 .screen > *{flex:none}
 
 .logo{text-align:center;transform:rotate(-4deg);margin:0 0 10px}
@@ -434,7 +435,7 @@ const FACES = {ace:'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAMgAAADICAYAAA
 
 // ---------- world constants (metres, seconds) ----------
 const G = 9.81, BALL_R = 0.11, GOAL_W = 3.66, GOAL_H = 1.83, HW = GOAL_W/2, GOAL_Z = 11, KEEPER_Z = 10.7,
-      WALL_Z = 16, WALL_H = 2.4, FENCE_X = 40, FENCE_H = 2.05, POST_R = 0.045, NET_D0 = 1.25, NET_D1 = 0.7;
+      WALL_Z = 16, WALL_H = 1.85, FENCE_X = 40, FENCE_H = 2.05, POST_R = 0.045, NET_D0 = 1.25, NET_D1 = 0.7;
 const DOG_Z = 9.4;
 const DOGS=[
   {name:'Vixen', hx:-2.6, hz:14.4, body:'#8d8f96', patch:'#2b2b2e', chest:'#f4f1ea', ear:'#2b2b2e', fluffy:false, size:1.25},
@@ -618,6 +619,56 @@ function drawPine(g,c,t){
       g.beginPath(); g.arc(b.x+px*s,b.y-py*s,r*s,0,7); g.fill(); } }); });
 }
 
+// planks, top rail + bottom rail and square posts every 2.4 m, all in one plane z
+const WOODS=['#4f3626','#45301f','#5a3d2a','#4a3322','#3f2b1d','#563a28','#4c3424'];
+function drawFence(g,P,x0,x1,z,h,R){
+  const PW=.14;
+  const top=P(x0,h,z), bot=P(x1,0,z); g.fillStyle='#2a1c13'; g.fillRect(top.x,top.y,bot.x-top.x,bot.y-top.y);
+  for(let x=Math.floor(x0/PW)*PW;x<x1;x+=PW){ const hh=h-R()*.025, ear=.045;
+    const a=P(x+.006,hh,z), b=P(x+PW-.006,0,z), e=P(x+.006+ear,hh-ear,z), f=P(x+PW-.006-ear,hh-ear,z);
+    g.fillStyle=WOODS[(R()*WOODS.length)|0];
+    g.beginPath(); g.moveTo(a.x,e.y); g.lineTo(e.x,a.y); g.lineTo(f.x,a.y); g.lineTo(b.x,e.y); g.lineTo(b.x,b.y); g.lineTo(a.x,b.y); g.closePath(); g.fill();
+    g.fillStyle='rgba(255,220,180,.05)'; g.fillRect(a.x,a.y,(b.x-a.x)*.3,b.y-a.y);
+    g.fillStyle='rgba(0,0,0,.12)'; g.fillRect(b.x-(b.x-a.x)*.18,a.y,(b.x-a.x)*.18,b.y-a.y);
+    if(R()<.25){ g.fillStyle='rgba(0,0,0,.18)'; const k=P(x+PW*(.3+R()*.4),hh*(.2+R()*.6),z); g.beginPath(); g.arc(k.x,k.y,Math.max(.6,.012*a.s),0,7); g.fill(); } }
+  // rails (2x4s on the yard side) with a shadow under each
+  [[.28,.09],[h-.32,.09]].forEach(([y,rh])=>{ const a=P(x0,y+rh,z-.04), b=P(x1,y,z-.04);
+    g.fillStyle='rgba(0,0,0,.28)'; g.fillRect(a.x,b.y,b.x-a.x,Math.max(1,(b.y-a.y)*.5));
+    g.fillStyle='#5c4130'; g.fillRect(a.x,a.y,b.x-a.x,b.y-a.y); g.fillStyle='rgba(255,225,190,.12)'; g.fillRect(a.x,a.y,b.x-a.x,Math.max(1,(b.y-a.y)*.3)); });
+  for(let x=Math.ceil(x0/2.4)*2.4;x<x1;x+=2.4){ const a=P(x-.045,h-.04,z-.06), b=P(x+.045,0,z-.06);
+    g.fillStyle='#3b281b'; g.fillRect(a.x,a.y,b.x-a.x,b.y-a.y); g.fillStyle='rgba(255,220,180,.08)'; g.fillRect(a.x,a.y,(b.x-a.x)*.35,b.y-a.y); }
+  const fg=g.createLinearGradient(0,top.y,0,bot.y); fg.addColorStop(0,'rgba(255,220,170,.08)'); fg.addColorStop(1,'rgba(0,0,0,.22)'); g.fillStyle=fg; g.fillRect(top.x,top.y,bot.x-top.x,bot.y-top.y);
+}
+// two-storey brick house with a dark shingle hip roof, behind the fence on the right
+function drawNeighbor(g,c){
+  const P=(x,y,z)=>proj(c,x,y,z), x0=2.2, x1=13.5, z0=21, z1=31, h=5.9, rh=2.5, ri=3.2, R=mulberry32(808);
+  const poly=(pts,col)=>{ g.fillStyle=col; g.beginPath(); pts.forEach((q,i)=>{ const p=P(q[0],q[1],q[2]); i?g.lineTo(p.x,p.y):g.moveTo(p.x,p.y); }); g.closePath(); g.fill(); };
+  poly([[x0,0,z0],[x0,0,z1],[x0,h,z1],[x0,h,z0]],'#7c4430');            // left side wall (in shade)
+  poly([[x0,0,z0],[x1,0,z0],[x1,h,z0],[x0,h,z0]],'#a2593d');            // front wall
+  // brick texture rows
+  const a=P(x0,h,z0), b=P(x1,0,z0), rows=Math.max(8,Math.round((b.y-a.y)/2.2));
+  for(let i=0;i<rows;i++){ const y=a.y+(b.y-a.y)*i/rows; g.fillStyle=i&1?'rgba(60,20,10,.10)':'rgba(255,200,170,.05)'; g.fillRect(a.x,y,b.x-a.x,Math.max(.6,(b.y-a.y)/rows*.55)); }
+  for(let i=0;i<180;i++){ const u=R(), v=R(); g.fillStyle=R()<.5?'rgba(140,50,30,.35)':'rgba(200,120,80,.25)'; const w=(b.x-a.x)/60; g.fillRect(lerp(a.x,b.x,u),lerp(a.y,b.y,v),w,Math.max(.8,(b.y-a.y)/rows*.6)); }
+  // windows: two storeys, white trim, dark glass
+  const win=(cx,cy,w,hh)=>{ const p=P(cx-w/2,cy+hh/2,z0-.02), q=P(cx+w/2,cy-hh/2,z0-.02), t=Math.max(1,.07*p.s);
+    g.fillStyle='#ece8df'; g.fillRect(p.x-t,p.y-t,q.x-p.x+2*t,q.y-p.y+2*t);
+    const gl=g.createLinearGradient(0,p.y,0,q.y); gl.addColorStop(0,'#4d6070'); gl.addColorStop(1,'#1d2832'); g.fillStyle=gl; g.fillRect(p.x,p.y,q.x-p.x,q.y-p.y);
+    g.fillStyle='#ece8df'; g.fillRect(p.x,(p.y+q.y)/2-t/2,q.x-p.x,t); g.fillRect((p.x+q.x)/2-t/2,p.y,t,q.y-p.y);
+    g.fillStyle='rgba(255,255,255,.12)'; g.fillRect(p.x,p.y,(q.x-p.x)*.45,(q.y-p.y)*.45); };
+  [3.6,6.2,9.6,12.2].forEach(x=>{ win(x,4.25,1.05,1.3); win(x,1.6,1.05,1.4); });
+  // gutter line under the eave
+  { const p=P(x0-.25,h+.05,z0-.25), q=P(x1+.25,h-.12,z0-.25); g.fillStyle='#e7e2d6'; g.fillRect(p.x,p.y,q.x-p.x,Math.max(1,q.y-p.y)); }
+  // hip roof: left hip, then the front plane
+  const e=.3, X0=x0-e, X1=x1+e, Z0=z0-e, Z1=z1+e;
+  poly([[X0,h,Z0],[X0,h,Z1],[X0+ri,h+rh,Z1-ri],[X0+ri,h+rh,Z0+ri]],'#2c2b2e');
+  poly([[X0,h,Z0],[X1,h,Z0],[X1-ri,h+rh,Z0+ri],[X0+ri,h+rh,Z0+ri]],'#3d3c41');
+  // shingle courses on the front plane
+  g.strokeStyle='rgba(0,0,0,.25)'; g.lineWidth=1;
+  for(let i=1;i<9;i++){ const u=i/9, l=P(lerp(X0,X0+ri,u),lerp(h,h+rh,u),lerp(Z0,Z0+ri,u)), r=P(lerp(X1,X1-ri,u),lerp(h,h+rh,u),lerp(Z0,Z0+ri,u)); g.beginPath(); g.moveTo(l.x,l.y); g.lineTo(r.x,r.y); g.stroke(); }
+  // chimney
+  poly([[x1-2.4,h+1.2,z0+2.6],[x1-1.7,h+1.2,z0+2.6],[x1-1.7,h+rh+1.0,z0+2.6],[x1-2.4,h+rh+1.0,z0+2.6]],'#8d4a33');
+}
+
 function buildBG(c){
   const o=document.createElement('canvas'); o.width=Math.round(W*DPR); o.height=Math.round(H*DPR);
   const g=o.getContext('2d'); g.setTransform(DPR,0,0,DPR,0,0);
@@ -632,6 +683,7 @@ function buildBG(c){
   for(let i=0;i<4;i++){ g.beginPath(); const y0=-8+i*11, y1=c.hy*.42+i*13; g.moveTo(W*.42+i*14,y0); g.quadraticCurveTo(W*.78,y0+(y1-y0)*.25+16,W+10,y1); g.stroke(); }
   // trees
   TREES.forEach(t=> t.k==='oak'?drawOak(g,c,t):drawPine(g,c,t));
+  drawNeighbor(g,c);
   // lawn
   const gy=c.hy;
   const gg=g.createLinearGradient(0,gy,0,H); gg.addColorStop(0,'#6f9b3b'); gg.addColorStop(.35,'#649434'); gg.addColorStop(1,'#4c8a28');
@@ -648,54 +700,12 @@ function buildBG(c){
     g.strokeStyle=R()<.5?'rgba(30,70,15,.35)':'rgba(200,230,120,.28)'; g.lineWidth=u*1.6+.4;
     g.beginPath(); g.moveTo(x,y); g.lineTo(x+(R()-.5)*l*.6,y-l); g.stroke(); }
 
-  // ---- brick wall ----
-  const wl=P(-40,WALL_H,WALL_Z), wr=P(FENCE_X,0,WALL_Z);
-  // contact shadow on grass
+  // ---- wooden privacy fence (dark-stained dog-ear planks, seen from the yard side: rails + posts) ----
+  const wl=P(-40,WALL_H,WALL_Z), wr=P(40,0,WALL_Z);
   const sh=g.createLinearGradient(0,wr.y,0,wr.y+ .5*wr.s); sh.addColorStop(0,'rgba(0,30,0,.35)'); sh.addColorStop(1,'rgba(0,30,0,0)');
   g.fillStyle=sh; g.fillRect(0,wr.y,W,.5*wr.s);
-  g.fillStyle='#cbb39b'; g.fillRect(wl.x,wl.y,wr.x-wl.x,wr.y-wl.y);
   const vis0=unproj(c,-20,0,WALL_Z).x, vis1=unproj(c,W+20,0,WALL_Z).x;
-  const bricks=['#b8563d','#a94b35','#c2603f','#9e4632','#b85a43','#c96a4b','#ad513b'];
-  const CH=.0762, BL=.205;
-  function brickRect(x0,x1,y0,y1,z,dark){
-    for(let j=Math.floor(y0/CH);j*CH<y1;j++){ const yb=j*CH, yt=Math.min(y1,yb+CH); const off=(j&1)?BL/2:0;
-      for(let x=Math.floor((x0-off)/BL)*BL+off;x<x1;x+=BL){ const xa=Math.max(x0,x+.006), xb=Math.min(x1,x+BL-.006); if(xb<=xa) continue;
-        const a=P(xa,yt-.007,z), b=P(xb,Math.max(yb,y0)+.005,z);
-        g.fillStyle=bricks[(R()*bricks.length)|0]; g.fillRect(a.x,a.y,b.x-a.x,b.y-a.y);
-        if(dark){ g.fillStyle=dark; g.fillRect(a.x,a.y,b.x-a.x,b.y-a.y); } } } }
-  brickRect(Math.max(-40,vis0),Math.min(FENCE_X,vis1),0,WALL_H,WALL_Z);
-  // wall cap
-  { const a=P(Math.max(-40,vis0),WALL_H+.07,WALL_Z-.03), b=P(Math.min(FENCE_X,vis1),WALL_H,WALL_Z-.03); g.fillStyle='#9a4934'; g.fillRect(a.x,a.y,b.x-a.x,b.y-a.y);
-    g.fillStyle='rgba(255,230,200,.25)'; g.fillRect(a.x,a.y,b.x-a.x,Math.max(1,(b.y-a.y)*.35)); }
-  // pillars
-  for(let px=Math.ceil((vis1+1-2.6)/3.05)*3.05+2.6;px>vis0-1;px-=3.05){
-    const pw=.46, z=WALL_Z-.12, x0=px-pw/2, x1=px+pw/2;
-    // side face toward camera centre
-    const sideX = px>c.x? x0 : x1; const s1=P(sideX,0,z), s2=P(sideX,0,WALL_Z), s3=P(sideX,WALL_H+.15,WALL_Z), s4=P(sideX,WALL_H+.15,z);
-    g.fillStyle='#7f3a2a'; g.beginPath(); g.moveTo(s1.x,s1.y); g.lineTo(s2.x,s2.y); g.lineTo(s3.x,s3.y); g.lineTo(s4.x,s4.y); g.fill();
-    const a=P(x0,WALL_H+.15,z), b=P(x1,0,z); g.fillStyle='#c6ae96'; g.fillRect(a.x,a.y,b.x-a.x,b.y-a.y);
-    brickRect(x0,x1,0,WALL_H+.15,z,'rgba(255,235,210,.07)');
-    const ca=P(x0-.05,WALL_H+.24,z-.04), cb=P(x1+.05,WALL_H+.15,z-.04); g.fillStyle='#93432f'; g.fillRect(ca.x,ca.y,cb.x-ca.x,cb.y-ca.y);
-    g.fillStyle='rgba(255,230,200,.3)'; g.fillRect(ca.x,ca.y,cb.x-ca.x,Math.max(1,(cb.y-ca.y)*.4));
-  }
-  // wall light grade
-  const wg=g.createLinearGradient(0,wl.y,0,wr.y); wg.addColorStop(0,'rgba(255,225,190,.14)'); wg.addColorStop(1,'rgba(40,10,0,.16)');
-  g.fillStyle=wg; g.fillRect(wl.x,wl.y-.3*wr.s,wr.x-wl.x,wr.y-wl.y+.3*wr.s);
-
-  // ---- wooden fence ----
-  const fl=P(FENCE_X,FENCE_H,WALL_Z+.05), fr=P(40,0,WALL_Z+.05);
-  if(fl.x<W){
-    g.fillStyle='#3d281b'; g.fillRect(fl.x,fl.y,fr.x-fl.x,fr.y-fl.y);
-    const woods=['#6e4b33','#5f402c','#7a5439','#684631','#573b29','#73503a'];
-    for(let x=FENCE_X;x<Math.min(40,vis1+1);x+=.14){ const a=P(x+.008,FENCE_H-(R()*.03),WALL_Z+.05), b=P(x+.132,0,WALL_Z+.05);
-      g.fillStyle=woods[(R()*woods.length)|0]; g.fillRect(a.x,a.y,b.x-a.x,b.y-a.y);
-      g.fillStyle='rgba(0,0,0,.08)'; g.fillRect(a.x,a.y,(b.x-a.x)*.25,b.y-a.y); }
-    for(let x=FENCE_X+.05;x<Math.min(40,vis1+1);x+=2.4){ const a=P(x,FENCE_H+.04,WALL_Z),b=P(x+.12,0,WALL_Z); g.fillStyle='#4a3020'; g.fillRect(a.x,a.y,b.x-a.x,b.y-a.y); }
-    // gate frame
-    g.strokeStyle='#3f2a1c'; g.lineWidth=.09*fl.s; const ga=P(FENCE_X+.5,FENCE_H-.12,WALL_Z), gb=P(FENCE_X+1.9,.12,WALL_Z);
-    g.strokeRect(ga.x,ga.y,gb.x-ga.x,gb.y-ga.y); g.beginPath(); g.moveTo(ga.x,gb.y); g.lineTo(gb.x,ga.y); g.stroke();
-    const fg=g.createLinearGradient(0,fl.y,0,fr.y); fg.addColorStop(0,'rgba(255,220,170,.1)'); fg.addColorStop(1,'rgba(0,0,0,.25)'); g.fillStyle=fg; g.fillRect(fl.x,fl.y,fr.x-fl.x,fr.y-fl.y);
-  }
+  drawFence(g,P,Math.max(-40,vis0-.3),Math.min(40,vis1+.3),WALL_Z,WALL_H,R);
   // ---- utility box & cleanout pipe ----
   { const x0=-3.05,x1=-2.45,z=WALL_Z-.55,h=.55,dz=.5; const a=P(x0,h,z),b=P(x1,0,z), t1=P(x0,h,z+dz), t2=P(x1,h,z+dz);
     g.fillStyle='#8c9a74'; g.beginPath(); g.moveTo(a.x,a.y); g.lineTo(t1.x,t1.y); g.lineTo(t2.x,t2.y); g.lineTo(b.x,a.y); g.fill();
@@ -704,6 +714,150 @@ function buildBG(c){
     g.fillStyle='#6f7d58'; g.fillRect(a.x,a.y,b.x-a.x,b.y-a.y); g.fillStyle='rgba(0,0,0,.18)'; g.fillRect(a.x,(a.y+b.y)/2,b.x-a.x,1);
     const p1=P(-3.5,.75,WALL_Z-.25), p2=P(-3.4,0,WALL_Z-.25); g.fillStyle='#d9d2c0'; g.fillRect(p1.x,p1.y,p2.x-p1.x,p2.y-p1.y); }
   return o;
+}
+
+// =========================================================
+//  SIDE OF THE HOUSE: where the family cheers at full time
+// =========================================================
+function houseLayout(){ const c=CAMS.shoot, ft=proj(c,0,WALL_H,WALL_Z), fb=proj(c,0,0,WALL_Z);
+  return {hy:c.hy, ftop:ft.y, fbot:fb.y, s:fb.s, hx0:W*.15, wallB:H*.6, slabB:H*.665, beamT:H*.085, beamB:H*.145, patX0:W*.46, feet:H*.88}; }
+function buildHouse(){
+  const o=document.createElement('canvas'); o.width=Math.round(W*DPR); o.height=Math.round(H*DPR);
+  const g=o.getContext('2d'); g.setTransform(DPR,0,0,DPR,0,0); const L=houseLayout(), R=mulberry32(5150);
+  // sky + trees over the fence, same light as the yard
+  const sg=g.createLinearGradient(0,0,0,L.hy); sg.addColorStop(0,'#1260d6'); sg.addColorStop(.55,'#3f8ff0'); sg.addColorStop(1,'#a8d5ff'); g.fillStyle=sg; g.fillRect(0,0,W,L.hy+4);
+  const cols=['#243f1d','#2c4a22','#35562a','#3f6431','#4b743a'];
+  for(let L2=0;L2<5;L2++) for(let i=0;i<10;i++){ g.fillStyle=cols[L2]; g.beginPath(); g.arc(R()*L.hx0*1.3, L.ftop-(.3+R()*1.6)*L.s*2.2+L2*3, (14+R()*22)*(L.s/60)*(1-L2*.1), 0, 7); g.fill(); }
+  // lawn
+  const gg=g.createLinearGradient(0,L.hy,0,H); gg.addColorStop(0,'#6f9b3b'); gg.addColorStop(.35,'#649434'); gg.addColorStop(1,'#4c8a28'); g.fillStyle=gg; g.fillRect(0,L.hy,W,H-L.hy);
+  for(let i=0;i<9;i++){ g.fillStyle=(i&1)?'rgba(255,255,170,.06)':'rgba(0,40,0,.05)'; const y0=L.fbot+(H-L.fbot)*i/9; g.fillRect(0,y0,W,(H-L.fbot)/9); }
+  for(let i=0;i<1400;i++){ const u=Math.pow(R(),.7), y=L.hy+(H-L.hy)*u, x=R()*W, l=1+u*9; g.strokeStyle=R()<.5?'rgba(30,70,15,.35)':'rgba(200,230,120,.28)'; g.lineWidth=u*1.6+.4; g.beginPath(); g.moveTo(x,y); g.lineTo(x+(R()-.5)*l*.6,y-l); g.stroke(); }
+  // the fence carries on until it meets the house
+  const FP=(x,y)=>({x:x*L.s, y:L.fbot-y*L.s, s:L.s});
+  drawFence(g,(x,y,z)=>FP(x,y),-.2,L.hx0/L.s+.2,0,WALL_H,R);
+  // tan brick wall, full height (the roof eave is just above the screen)
+  const brick=['#c9a077','#bf946b','#d1aa82','#b88c63','#c69b70','#d8b48c','#b5875f'];
+  g.fillStyle='#a88660'; g.fillRect(L.hx0,0,W-L.hx0,L.wallB);
+  const bh=Math.max(4,H*.0105), bw=bh*2.9;
+  for(let y=L.wallB, j=0; y>-bh; y-=bh, j++){ const off=(j&1)?bw/2:0;
+    for(let x=L.hx0-off; x<W; x+=bw){ const xa=Math.max(L.hx0,x+1), xb=x+bw-1; if(xb<=xa) continue; g.fillStyle=brick[(R()*brick.length)|0]; g.fillRect(xa,y-bh+1,xb-xa,bh-1.2); } }
+  // corner shadow where the fence meets the wall, and the eave shadow across the top
+  let cg=g.createLinearGradient(L.hx0,0,L.hx0+W*.05,0); cg.addColorStop(0,'rgba(40,20,0,.35)'); cg.addColorStop(1,'rgba(40,20,0,0)'); g.fillStyle=cg; g.fillRect(L.hx0,0,W*.05,L.wallB);
+  cg=g.createLinearGradient(0,0,0,H*.12); cg.addColorStop(0,'rgba(30,15,0,.45)'); cg.addColorStop(1,'rgba(30,15,0,0)'); g.fillStyle=cg; g.fillRect(L.hx0,0,W-L.hx0,H*.12);
+  g.fillStyle='#2f2d2c'; g.fillRect(L.hx0-4,0,W-L.hx0+4,H*.02); g.fillStyle='#e9e4da'; g.fillRect(L.hx0-4,H*.02,W-L.hx0+4,H*.008);
+  // window on the brick part
+  { const ww=Math.min((L.patX0-L.hx0)*.55,H*.17), wx=(L.hx0+L.patX0)/2-ww/2, wy=H*.2, wh=ww*1.25, t=Math.max(2,ww*.06);
+    g.fillStyle='#c4b6a0'; g.fillRect(wx-t*1.6,wy+wh,ww+t*3.2,t*1.4);   // sill
+    g.fillStyle='#f3f0ea'; g.fillRect(wx-t,wy-t,ww+2*t,wh+2*t);
+    const gl=g.createLinearGradient(0,wy,0,wy+wh); gl.addColorStop(0,'#5c7488'); gl.addColorStop(1,'#26323d'); g.fillStyle=gl; g.fillRect(wx,wy,ww,wh);
+    g.fillStyle='#f3f0ea'; g.fillRect(wx,wy+wh*.48,ww,t*.8); g.fillRect(wx+ww/2-t*.4,wy,t*.8,wh);
+    g.fillStyle='rgba(255,255,255,.14)'; g.beginPath(); g.moveTo(wx,wy); g.lineTo(wx+ww*.45,wy); g.lineTo(wx,wy+wh*.4); g.fill(); }
+  // hose reel by the wall
+  { const r=H*.03, cx=L.hx0+(L.patX0-L.hx0)*.22, cy=L.wallB-r*1.1;
+    g.fillStyle='#1f6b33'; g.fillRect(cx-r*1.15,cy-r*.15,r*2.3,r*1.35);
+    g.fillStyle='#2e8a45'; g.beginPath(); g.arc(cx,cy,r,0,7); g.fill(); g.strokeStyle='#1c5a2b'; g.lineWidth=r*.25; g.beginPath(); g.arc(cx,cy,r*.7,0,7); g.stroke();
+    g.strokeStyle='#5d8f3a'; g.lineWidth=r*.18; for(let k=0;k<3;k++){ g.beginPath(); g.arc(cx,cy,r*(.38+k*.17),0,7); g.stroke(); }
+    g.fillStyle='#173f22'; g.beginPath(); g.arc(cx,cy,r*.2,0,7); g.fill(); }
+  // covered patio: shaded recess, back door, ceiling fan, slab, rug, furniture, curtains, columns, beam
+  const px0=L.patX0, px1=W+20;
+  g.fillStyle='rgba(30,18,8,.42)'; g.fillRect(px0,L.beamB,px1-px0,L.wallB-L.beamB);
+  // soffit / ceiling
+  g.fillStyle='#d8d0c2'; g.fillRect(px0,L.beamB,px1-px0,H*.03); g.fillStyle='rgba(0,0,0,.18)'; g.fillRect(px0,L.beamB+H*.03,px1-px0,H*.006);
+  // back door
+  { const dw=Math.min(W*.16,H*.13), dx=px0+(W-px0)*.42-dw/2, dt=H*.27, t=Math.max(2,dw*.06);
+    g.fillStyle='#ebe6dc'; g.fillRect(dx-t,dt-t,dw+2*t,L.wallB-dt+t);
+    g.fillStyle='#d9d3c6'; g.fillRect(dx,dt,dw,L.wallB-dt);
+    const gl=g.createLinearGradient(0,dt,0,dt+(L.wallB-dt)*.55); gl.addColorStop(0,'#4f6576'); gl.addColorStop(1,'#25313b');
+    g.fillStyle=gl; g.fillRect(dx+dw*.14,dt+(L.wallB-dt)*.08,dw*.72,(L.wallB-dt)*.5);
+    g.fillStyle='#d9d3c6'; for(let k=1;k<3;k++) g.fillRect(dx+dw*.14,dt+(L.wallB-dt)*(.08+.5*k/3)-t*.3,dw*.72,t*.6);
+    g.fillStyle='#b9b2a5'; g.fillRect(dx+dw*.16,dt+(L.wallB-dt)*.66,dw*.68,(L.wallB-dt)*.26);
+    g.fillStyle='#8a7a55'; g.beginPath(); g.arc(dx+dw*.86,dt+(L.wallB-dt)*.6,Math.max(1.5,dw*.04),0,7); g.fill();
+    g.fillStyle='rgba(0,0,0,.25)'; g.fillRect(dx-t,dt-t,dw+2*t,(L.wallB-dt)*.04); }
+  // ceiling fan
+  { const fx=px0+(W-px0)*.42, fy=L.beamB+H*.075, fw=Math.min(W*.2,H*.16);
+    g.strokeStyle='#1b1b1b'; g.lineWidth=Math.max(1.5,H*.003); g.beginPath(); g.moveTo(fx,L.beamB+H*.03); g.lineTo(fx,fy); g.stroke();
+    g.fillStyle='#222'; g.beginPath(); g.ellipse(fx-fw*.27,fy+2,fw*.27,H*.006,-.05,0,7); g.fill(); g.beginPath(); g.ellipse(fx+fw*.27,fy+2,fw*.27,H*.006,.05,0,7); g.fill();
+    g.fillStyle='#2b2b2b'; g.beginPath(); g.ellipse(fx,fy+3,fw*.07,H*.012,0,0,7); g.fill(); g.fillStyle='rgba(255,240,200,.75)'; g.beginPath(); g.ellipse(fx,fy+H*.015,fw*.05,H*.008,0,0,7); g.fill(); }
+  // concrete slab (front edge comes toward us)
+  g.fillStyle='#b9b2a6'; g.beginPath(); g.moveTo(px0,L.wallB); g.lineTo(W+20,L.wallB); g.lineTo(W+20,L.slabB); g.lineTo(px0-W*.03,L.slabB); g.closePath(); g.fill();
+  g.fillStyle='#8e877c'; g.fillRect(px0-W*.03,L.slabB,W+20-px0+W*.03,H*.012);
+  g.fillStyle='rgba(0,0,0,.2)'; g.fillRect(px0,L.wallB,W+20-px0,H*.008);
+  // black & white striped rug
+  { const rx=px0+(W-px0)*.18, rw=(W-px0)*.5, y0=L.wallB+H*.012, y1=L.slabB-H*.006, sk=W*.025, n=9;
+    for(let k=0;k<n;k++){ g.fillStyle=k&1?'#f2f0ea':'#1d1d1f'; const u0=k/n, u1=(k+1)/n;
+      g.beginPath(); g.moveTo(rx+rw*u0,y0); g.lineTo(rx+rw*u1,y0); g.lineTo(rx-sk+(rw+2*sk)*u1,y1); g.lineTo(rx-sk+(rw+2*sk)*u0,y1); g.closePath(); g.fill(); } }
+  // black outdoor furniture: two chairs and a little table
+  const chair=(cx,flip)=>{ const ch=H*.085, cw=ch*.9, by=L.slabB-H*.006; g.fillStyle='#141414';
+    g.fillRect(cx-cw/2,by-ch*.55,cw,ch*.1);                                           // seat
+    g.fillRect(cx-cw/2+(flip?cw*.82:0),by-ch,cw*.18,ch*.5);                          // back
+    g.fillRect(cx-cw/2,by-ch*.75,cw*.1,ch*.22); g.fillRect(cx+cw/2-cw*.1,by-ch*.75,cw*.1,ch*.22);   // arms
+    g.fillRect(cx-cw/2,by-ch*.75,cw,ch*.05);
+    g.fillRect(cx-cw/2,by-ch*.45,cw*.07,ch*.45); g.fillRect(cx+cw/2-cw*.07,by-ch*.45,cw*.07,ch*.45);
+    g.fillStyle='#3a3a3c'; g.fillRect(cx-cw/2+cw*.08,by-ch*.62,cw*.84,ch*.08); };
+  chair(px0+(W-px0)*.12,false); chair(px0+(W-px0)*.8,true);
+  { const tx=px0+(W-px0)*.66, by=L.slabB-H*.006, tw=H*.05; g.fillStyle='#141414'; g.fillRect(tx-tw/2,by-H*.045,tw,H*.008); g.fillRect(tx-tw*.06,by-H*.045,tw*.12,H*.045); g.fillRect(tx-tw*.3,by-H*.004,tw*.6,H*.004); }
+  // beam across the patio front
+  g.fillStyle='#b38e66'; g.fillRect(px0-W*.02,L.beamT,px1-px0+W*.02,L.beamB-L.beamT);
+  g.fillStyle='rgba(255,240,215,.18)'; g.fillRect(px0-W*.02,L.beamT,px1-px0+W*.02,(L.beamB-L.beamT)*.2);
+  g.fillStyle='rgba(0,0,0,.2)'; g.fillRect(px0-W*.02,L.beamB-2,px1-px0+W*.02,3);
+  // white curtains tied back at each column, then the brick columns themselves
+  const colW=Math.max(W*.055,H*.03);
+  const curtain=(x,dir)=>{ const top=L.beamB, tie=H*.4, bot=L.slabB-H*.004, w=Math.min(W*.12,H*.08);
+    g.fillStyle='#f4f2ee'; g.beginPath(); g.moveTo(x,top); g.lineTo(x+dir*w,top); g.quadraticCurveTo(x+dir*w*.35,tie-H*.06,x+dir*w*.12,tie);
+    g.quadraticCurveTo(x+dir*w*.5,bot-H*.06,x+dir*w*.75,bot); g.lineTo(x,bot); g.closePath(); g.fill();
+    g.strokeStyle='rgba(150,140,130,.35)'; g.lineWidth=1; for(let k=1;k<4;k++){ g.beginPath(); g.moveTo(x+dir*w*k/4.5,top); g.quadraticCurveTo(x+dir*w*.1*k,tie-H*.05,x+dir*w*.08,tie); g.stroke(); }
+    g.fillStyle='#d8d2c6'; g.fillRect(x-1,tie-H*.006,dir*w*.2,H*.012); };
+  const column=x=>{ const t=L.beamB, b=L.slabB+H*.004; g.fillStyle='#a07a55'; g.fillRect(x-colW/2,t,colW,b-t);
+    for(let y=b,j=0;y>t;y-=bh,j++){ const off=(j&1)?bw/2:0; for(let xx=x-colW/2-off;xx<x+colW/2;xx+=bw){ const xa=Math.max(x-colW/2,xx+1), xb=Math.min(x+colW/2,xx+bw-1); if(xb<=xa) continue; g.fillStyle=brick[(R()*brick.length)|0]; g.fillRect(xa,y-bh+1,xb-xa,bh-1.2); } }
+    g.fillStyle='rgba(0,0,0,.18)'; g.fillRect(x+colW*.25,t,colW*.25,b-t); };
+  curtain(px0+colW/2,1); curtain(W-colW*.2,-1);
+  column(px0); column(W+colW*.3);
+  return o;
+}
+// cartoon family (generic figures, no photos) cheering on the lawn
+const FAMILY=[
+  {k:'dad',  h:1.0,  skin:'#e8b892', hair:'#4a3626', shirt:'#2f4f86', pants:'#3a3f4a', ph:0.0},
+  {k:'mom',  h:.93,  skin:'#efc4a0', hair:'#7a4b2c', shirt:'#e86a5a', pants:'#2e3a55', ph:1.3, long:1},
+  {k:'gpa',  h:.95,  skin:'#e3b090', hair:'#c9c6c0', shirt:'#6d8a4c', pants:'#6b5d4a', ph:2.4, bald:1},
+  {k:'gma',  h:.88,  skin:'#f0c8a8', hair:'#e6e3dd', shirt:'#9b7cc4', pants:'#4b4560', ph:3.1, bun:1},
+];
+function drawFan(g,o,x,feet,H0,t){
+  const h=H0*o.h, j=Math.max(0,Math.sin(t*7+o.ph))*h*.06, y=feet-j, wv=Math.sin(t*9+o.ph*2);
+  const X=u=>x+u*h, Y=u=>y-u*h; g.lineCap='round'; g.lineJoin='round';
+  g.fillStyle='rgba(0,30,0,.25)'; g.beginPath(); g.ellipse(x,feet+h*.01,h*.15*(1-j/h*2),h*.025,0,0,7); g.fill();
+  // legs + shoes
+  g.strokeStyle=o.pants; g.lineWidth=h*.075; [-1,1].forEach(s=>{ g.beginPath(); g.moveTo(X(s*.04),Y(.47)); g.lineTo(X(s*.06),Y(.04)); g.stroke(); });
+  g.fillStyle='#2a2a2a'; [-1,1].forEach(s=>{ g.beginPath(); g.ellipse(X(s*.075),Y(.02),h*.05,h*.025,0,0,7); g.fill(); });
+  // arms waving overhead
+  g.strokeStyle=o.shirt; g.lineWidth=h*.06;
+  const hands=[];
+  [-1,1].forEach(s=>{ const a=-Math.PI/2+s*(.5+.25*wv*s), ex=X(s*.13)+Math.cos(a+s*.5)*h*.15, ey=Y(.72)+Math.sin(a+s*.5)*h*.15, hx=ex+Math.cos(a)*h*.15, hy=ey+Math.sin(a)*h*.15;
+    g.beginPath(); g.moveTo(X(s*.12),Y(.72)); g.lineTo(ex,ey); g.stroke(); g.strokeStyle=o.skin; g.beginPath(); g.moveTo(ex,ey); g.lineTo(hx,hy); g.stroke(); g.strokeStyle=o.shirt; hands.push([hx,hy]); });
+  g.fillStyle=o.skin; hands.forEach(([hx,hy])=>{ g.beginPath(); g.arc(hx,hy,h*.035,0,7); g.fill(); });
+  // torso
+  g.fillStyle=o.shirt; g.beginPath(); g.moveTo(X(-.13),Y(.76)); g.lineTo(X(.13),Y(.76)); g.lineTo(X(.12),Y(.44)); g.lineTo(X(-.12),Y(.44)); g.closePath(); g.fill();
+  g.fillStyle='rgba(0,0,0,.12)'; g.fillRect(X(.04),Y(.76),h*.09,h*.32);
+  // head
+  const hx=X(0), hy=Y(.86), r=h*.085;
+  if(o.long){ g.fillStyle=o.hair; g.beginPath(); g.ellipse(hx,hy+r*.6,r*1.15,r*1.5,0,0,7); g.fill(); }
+  g.fillStyle=o.skin; g.beginPath(); g.arc(hx,hy,r,0,7); g.fill();
+  g.fillStyle=o.hair;
+  if(o.bald){ g.beginPath(); g.arc(hx-r*.85,hy-r*.05,r*.3,0,7); g.arc(hx+r*.85,hy-r*.05,r*.3,0,7); g.fill(); }
+  else { g.beginPath(); g.arc(hx,hy-r*.15,r*1.02,Math.PI*1.05,Math.PI*1.95); g.fill(); if(o.bun){ g.beginPath(); g.arc(hx,hy-r*1.1,r*.45,0,7); g.fill(); } }
+  // face: happy eyes + open cheering mouth
+  g.strokeStyle='#2a1a12'; g.lineWidth=Math.max(1,r*.13); [-1,1].forEach(s=>{ g.beginPath(); g.arc(hx+s*r*.38,hy-r*.05,r*.15,Math.PI*1.1,Math.PI*1.9); g.stroke(); });
+  g.fillStyle='#7a2a22'; g.beginPath(); g.ellipse(hx,hy+r*.4,r*.3,r*(.2+.1*Math.abs(wv)),0,0,7); g.fill();
+  g.fillStyle='rgba(255,120,110,.35)'; [-1,1].forEach(s=>{ g.beginPath(); g.arc(hx+s*r*.6,hy+r*.25,r*.18,0,7); g.fill(); });
+}
+function drawHouseScene(g,ox){
+  if(!bgCache.h) bgCache.h=buildHouse();
+  g.save(); g.translate(ox,0); g.drawImage(bgCache.h,0,0,W,H);
+  const L=houseLayout(), t=S.pan?S.pan.t:0, sz=Math.min(H*.3,W*.42), gap=Math.min(W*.19,sz*.62), cx=W*.56;
+  const order=[2,0,1,3]; order.forEach((fi,i)=>drawFan(g,FAMILY[fi],cx+(i-1.5)*gap,L.feet-(i===1||i===2?H*.012:0),sz,t));
+  // the winner bounces in front with both arms up
+  if(S.pan&&S.pan.p){ const p=S.pan.p, kj=Math.abs(Math.sin(t*6))*H*.03, sc=(H*.21)/1.4;
+    drawKidFront(g,p,cx-gap*.05,H*.96-kj-p.height*sc*.5,sc,{a:Math.sin(t*6)*.05,arms:1,dive:0,crouch:0,spread:.05}); }
+  g.restore();
 }
 
 // =========================================================
@@ -827,7 +981,7 @@ function decided(){
   return null;
 }
 function startMatch(){
-  S.res={A:[],B:[]}; S.target={score:0,shots:0,streak:0,rings:[]}; shotsSinceDog=0; S.outcome=null; S.paused=false;
+  S.res={A:[],B:[]}; S.target={score:0,shots:0,streak:0,rings:[]}; shotsSinceDog=0; S.outcome=null; S.paused=false; S.pan=null;
   showScreen('game'); $('hud').classList.remove('hidden'); updateHUD(); sfx('whistle');
   nextTurn(true);
 }
@@ -862,8 +1016,19 @@ function setPhase(p){ S.phase=p; S.phaseT=0;
 }
 function endMatch(w){
   setPhase('end'); hideHint();
-  setTimeout(()=>{ sfx('whistle3'); showResult(w); },700);
+  const pan = S.mode!=='target' || S.target.score>store.get('best_'+S.A.id,0);
+  setTimeout(()=>{ sfx('whistle3'); if(pan) startPan(w); else showResult(w); },700);
 }
+// full time: the view swings right to the side of the house, where the family is cheering
+function startPan(w){
+  if(S.screen!=='game') return;
+  S.pan={t:0, w, p: S.mode==='target'?S.A:(w==='A'?S.A:S.B), cheered:false, shown:false};
+  $('hud').classList.add('hidden'); toastHide();
+}
+function updatePan(dt){ const q=S.pan; if(!q) return; q.t+=dt;
+  if(!q.cheered && q.t>PAN_T*.85){ q.cheered=true; sfx('cheer'); setTimeout(()=>sfx('cheer'),650); confetti(150); buzz([40,60,40,60,80]); }
+  if(!q.shown && q.t>PAN_RESULT && S.screen==='game'){ q.shown=true; showResult(q.w); } }
+function toastHide(){ const el=$('toast'); if(el) el.className=''; }
 
 // ---------- user shot ----------
 function finishSwipe(){
@@ -979,7 +1144,7 @@ function frame(now){
   requestAnimationFrame(frame);
   let dt=Math.min(.05,(now-last)/1000); last=now;
   if(S.paused) { render(); return; }
-  clock+=dt; S.phaseT+=dt;
+  clock+=dt; S.phaseT+=dt; if(S.pan) updatePan(dt);
   // time scale eases back after outcome
   if(S.phase==='outcome') S.ts=lerp(S.ts,1,Math.min(1,dt*3));
   const sdt=dt*S.ts;
@@ -1014,7 +1179,9 @@ function frame(now){
 function render(){
   const g=ctx; g.setTransform(DPR,0,0,DPR,0,0);
   const key=cam===CAMS.shoot?'s':'k'; if(!bgCache[key]) bgCache[key]=buildBG(cam);
-  g.save();
+  const pe=S.pan?panEase(S.pan.t):0;
+  if(pe>=1){ drawHouseScene(g,0); drawParts(g); return; }
+  g.save(); if(pe>0) g.translate(-pe*W,0);
   if(shake>0){ const m=shake*14; g.translate(rand(-m,m),rand(-m,m)); }
   g.drawImage(bgCache[key],0,0,W,H);
   const items=[];
@@ -1031,8 +1198,11 @@ function render(){
   if(swipe && settings.aim && S.phase==='aim') drawAimGuide(g);
   drawTrail(g);
   g.restore();
+  if(pe>0) drawHouseScene(g,W-pe*W);
   drawParts(g);
 }
+const PAN_T=1.7, PAN_RESULT=4.0;
+const panEase=t=>{ const u=clamp((t-.15)/PAN_T,0,1); return u<.5?4*u*u*u:1-Math.pow(-2*u+2,3)/2; };
 
 function drawGoalBack(g){
   const c=cam, P=(x,y,z)=>proj(c,x,y,z);
@@ -1433,6 +1603,7 @@ function drawParts(g){ parts.forEach(q=>{ g.globalAlpha=Math.min(1,q.life/(q.max
 // =========================================================
 cv.addEventListener('pointerdown',e=>{
   audioInit(); if(S.screen!=='game'||S.paused) return; e.preventDefault();
+  if(S.pan){ if(S.pan.t>PAN_T) S.pan.t=Math.max(S.pan.t,PAN_RESULT); return; }
   if(S.phase==='aim'){ swipe={id:e.pointerId,pts:[{x:e.clientX,y:e.clientY,t:performance.now()}]}; try{cv.setPointerCapture(e.pointerId);}catch(_){} trail.length=0; trail.push({x:e.clientX,y:e.clientY,t:performance.now()}); }
   else if(keeper && keeper.isUser) userDive(e.clientX,e.clientY);
 });
@@ -1647,7 +1818,7 @@ function showPass(p,cb){
   $('btnPassGo').onclick=()=>{ sfx('click'); $('scPass').classList.add('hidden'); S.screen='game'; $('hud').classList.remove('hidden'); cb(); };
 }
 function showResult(w){
-  showScreen('result'); const face=$('resFace'), crown=face.querySelector('.crown');
+  showScreen('result'); $('scResult').classList.toggle('over',!!S.pan); const face=$('resFace'), crown=face.querySelector('.crown');
   const recap=$('resRecap'); recap.innerHTML='';
   if(S.mode==='target'){
     const sc=S.target.score, key='best_'+S.A.id, best=store.get(key,0), nb=sc>best; if(nb) store.set(key,sc);
@@ -1701,7 +1872,7 @@ document.querySelectorAll('[data-mode]').forEach(b=>b.onclick=()=>{ audioInit();
 document.addEventListener('visibilitychange',()=>{ if(document.hidden && S.screen==='game' && !S.paused) togglePause(); });
 
 function goTitle(){
-  showScreen('title'); hideHint(); resetDogs(); cam=CAMS.shoot; shooter=null; S.phase='idle'; S.outcome=null; ball=newBall();
+  showScreen('title'); hideHint(); resetDogs(); S.pan=null; cam=CAMS.shoot; shooter=null; S.phase='idle'; S.outcome=null; ball=newBall();
   titleKeeper=makeKeeper(PLAYERS[Math.random()*PLAYERS.length|0],false); keeper=null;
 }
 
