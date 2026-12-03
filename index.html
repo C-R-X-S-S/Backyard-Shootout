@@ -376,7 +376,7 @@ h2{margin:0;font-weight:900;font-style:italic;font-size:clamp(26px,7vw,40px);let
   <div class="hsec"><h3><span class="e">🐕</span>Vixen &amp; Izzy</h3>
     <p>The dogs run all over the yard, and they love the ball.</p>
     <ul>
-      <li><b>In the way:</b> if a dog is in the ball's path, a low shot hits her: <b>"Vixen blocks!"</b> Chip it over her head or curl it around her.</li>
+      <li><b>In the way:</b> if a dog is in the ball's path, a low shot hits her: <b>"Vixen blocks!"</b> (and Vixen lets out a big Aussie howl when she blocks or scores) Chip it over her head or curl it around her.</li>
       <li><b>Surprise leap:</b> once in a while, a dog sprints out and jumps in front of a shot.</li>
       <li><b>Too slow?</b> Wait more than about <b>6 seconds</b> to shoot and a dog comes for the ball. Shoot before she gets there! If she wins, she noses it into the net herself: <b>"Izzy scores!"</b></li>
     </ul>
@@ -538,6 +538,7 @@ function osc(type,f0,f1,t,a,peak,dec,dest){ const o=actx.createOscillator(),g=ac
   if(f1) o.frequency.exponentialRampToValueAtTime(f1,t+a+dec); env(g,t,a,peak,dec); o.connect(g); g.connect(dest||master); o.start(t); o.stop(t+a+dec+.05); return o; }
 function noise(t,a,peak,dec,ftype,freq,q){ const s=actx.createBufferSource(); s.buffer=noiseBuf; s.loop=true; const f=actx.createBiquadFilter(); f.type=ftype; f.frequency.value=freq; f.Q.value=q||1;
   const g=actx.createGain(); env(g,t,a,peak,dec); s.connect(f); f.connect(g); g.connect(master); s.start(t, Math.random()*.5); s.stop(t+a+dec+.05); return f; }
+function dogCry(d,ms){ const vix=d&&d.name==='Vixen'; if(vix){ d.howl=2.4; d.bark=Math.max(d.bark,1.8); } setTimeout(()=>sfx(vix?'howl':'bark'),ms); }
 function sfx(n,v=1){
   if(!actx||!settings.sound) return; if(actx.state!=='running'){ try{ actx.resume().catch(()=>{}); }catch(e){} } const t=actx.currentTime;
   switch(n){
@@ -552,6 +553,19 @@ function sfx(n,v=1){
     case 'cheer': { noise(t,.25,.32,1.6,'bandpass',1500,.45); noise(t,.4,.18,1.4,'bandpass',700,.6); for(let i=0;i<5;i++){ const st=t+rand(0,.5); osc('triangle',rand(420,620),rand(800,1100),st,.05,.05,.35);} break; }
     case 'groan': noise(t,.2,.18,.9,'lowpass',500); osc('sawtooth',260,150,t,.15,.05,.8); break;
     case 'bark': [0,.17].forEach(d=>{ const f=actx.createBiquadFilter(); f.type='lowpass'; f.frequency.value=1600; f.connect(master); osc('square',560,280,t+d,.005,.16,.1,f); noise(t+d,.003,.12,.08,'bandpass',900,1); }); break;
+    case 'howl': { const T=2.5, out=actx.createGain(), pk=.3*v;
+      out.gain.setValueAtTime(.0001,t); out.gain.linearRampToValueAtTime(pk*.8,t+.05); out.gain.linearRampToValueAtTime(pk*.45,t+.2);
+      out.gain.linearRampToValueAtTime(pk,t+.45); out.gain.setValueAtTime(pk,t+1.4); out.gain.linearRampToValueAtTime(pk*.45,t+2.05); out.gain.exponentialRampToValueAtTime(.0001,t+T);
+      const lp=actx.createBiquadFilter(); lp.type='lowpass'; lp.Q.value=2; lp.frequency.setValueAtTime(900,t); lp.frequency.linearRampToValueAtTime(2000,t+.5); lp.frequency.linearRampToValueAtTime(950,t+T);
+      const fm=actx.createBiquadFilter(); fm.type='peaking'; fm.frequency.value=720; fm.Q.value=1.6; fm.gain.value=9;
+      lp.connect(fm); fm.connect(out); out.connect(master);
+      const lfo=actx.createOscillator(), dep=actx.createGain(); lfo.frequency.setValueAtTime(5.2,t); lfo.frequency.linearRampToValueAtTime(6.4,t+T);
+      dep.gain.setValueAtTime(0,t); dep.gain.linearRampToValueAtTime(4,t+.45); dep.gain.linearRampToValueAtTime(20,t+1.2); lfo.connect(dep); lfo.start(t); lfo.stop(t+T+.1);
+      [['sawtooth',1,.55],['triangle',2,.35],['sine',1,.6]].forEach(([ty,m,gv])=>{ const o=actx.createOscillator(), og=actx.createGain(); o.type=ty; og.gain.value=gv;
+        const F=o.frequency; F.setValueAtTime(430*m,t); F.exponentialRampToValueAtTime(600*m,t+.12); F.exponentialRampToValueAtTime(500*m,t+.24);
+        F.exponentialRampToValueAtTime(780*m,t+.7); F.exponentialRampToValueAtTime(740*m,t+1.35); F.exponentialRampToValueAtTime(450*m,t+T-.15);
+        const dm=actx.createGain(); dm.gain.value=m; dep.connect(dm); dm.connect(F); o.connect(og); og.connect(lp); o.start(t); o.stop(t+T+.1); });
+      noise(t,.3,.025*v,1.6,'bandpass',1300,.8); break; }
     case 'click': osc('sine',720,540,t,.002,.18,.06); break;
     case 'swoosh': noise(t,.04,.22,.2,'bandpass',2200,.8); break;
   }
@@ -908,12 +922,12 @@ function stepBall(h){
   // dog interception
   if(S.dogBlocker && !b.passedDog && pz<DOG_Z && b.z>=DOG_Z){ b.passedDog=true; const d=S.dogBlocker;
     b.vz=-Math.abs(b.vz)*.28; b.vx=b.vx*.2+rand(-2,2); b.vy=Math.abs(b.vy)*.25+rand(2.5,4.5); b.ax=0;
-    d.bark=1.4; sfx('save'); setTimeout(()=>sfx('bark'),80); buzz(25); resolve('dogblock'); return; }
+    d.bark=1.4; sfx('save'); dogCry(d,80); buzz(25); resolve('dogblock'); return; }
   // a roaming dog in the way
   if(!S.outcome && b.vz>0){ const dd=dogHitsBall(b); if(dd){ b.passedDog=true; S.dogBlocker=dd;
     b.vz=-Math.abs(b.vz)*.25; b.vx=b.vx*.2+(b.x>=dd.x?1:-1)*rand(1,2.5); b.vy=Math.abs(b.vy)*.25+rand(1.5,3.5); b.ax=0;
     dd.bark=1.4; dd.state='sit'; dd.t=rand(1.8,2.8); dd.wp=[]; dd.guard=false; dd.speedNow=0;
-    sfx('save'); setTimeout(()=>sfx('bark'),80); buzz(25); resolve('dogblock'); return; } }
+    sfx('save'); dogCry(dd,80); buzz(25); resolve('dogblock'); return; } }
   // keeper
   if(keeper && !b.passedK && pz<KEEPER_Z && b.z>=KEEPER_Z){ b.passedK=true;
     const pose=keeperPose(keeper,S.simT), sg=keeperSegs(keeper,pose);
@@ -1400,7 +1414,7 @@ function dogZoomies(){ DOGS.forEach(d=>{ if(d.plan||STEAL_STATES[d.state]) retur
 const DOG_MOVING={walk:1,trot:1,flee:1,chase:1,steal:1,push:1};
 function updateDogs(dt){
   DOGS.forEach(d=>{
-    d.bark=Math.max(0,d.bark-dt*2); if(d.plan){ d.gait+=dt*20; return; }
+    d.bark=Math.max(0,d.bark-dt*2); d.howl=Math.max(0,(d.howl||0)-dt); if(d.plan){ d.gait+=dt*20; return; }
     if(STEAL_STATES[d.state]) return;   // driven by updateSteal
     if(d.party && !DOG_MOVING[d.state]){ d.state='sit'; d.speedNow=0; d.t=9; return; }   // joined the family at full time
     if(!DOG_MOVING[d.state]){ d.t-=dt; d.speedNow=0; if(d.t<=0) dogAction(d); return; }
@@ -1485,7 +1499,7 @@ function updateSteal(dt){
   if(b.z>=GOAL_Z-.02){
     st.roll=true; st.ux=ux; st.uz=uz; st.spd=Math.max(st.spd,1.5); b.crossed=true; b.inNet=true;
     S.dogScorer=d; d.state='sit'; d.t=3.2; d.speedNow=0; d.bark=1.6; S.stealDog=null;
-    resolve('dogscore'); setTimeout(()=>sfx('bark'),120);
+    resolve('dogscore'); dogCry(d,120);
   }
 }
 DOGS.forEach((d,i)=>{ Object.assign(d,{x:d.hx,z:d.hz,state:'sit',t:rand(1,3)+i*1.5,dir:d.hx<0?1:-1,wp:[],gait:0,speedNow:0,target:null,guard:false}); });
@@ -1560,8 +1574,8 @@ function drawDog(g,d){
     if(d.bark>0){ g.fillStyle='#d14b5a'; g.beginPath(); g.ellipse(0,M(.1),M(.03),M(.03*(1+Math.sin(clock*30))),0,0,7); g.fill(); }
     g.restore();
   }
-  if(d.bark>.3){ g.fillStyle='#fff'; g.strokeStyle='rgba(18,26,61,.8)'; g.lineWidth=3; g.font=`900 ${Math.max(11,M(.18))|0}px system-ui`; g.textAlign='center';
-    g.strokeText('WOOF!',x,y-M(.82)); g.fillText('WOOF!',x,y-M(.82)); }
+  if(d.bark>.3 || d.howl>0){ const wd=d.howl>0?'AWOOOO!':'WOOF!'; g.fillStyle='#fff'; g.strokeStyle='rgba(18,26,61,.8)'; g.lineWidth=3; g.font=`900 ${Math.max(11,M(.18))|0}px system-ui`; g.textAlign='center';
+    g.strokeText(wd,x,y-M(.82)); g.fillText(wd,x,y-M(.82)); }
 }
 
 // ---------- swipe trail, aim guide, particles ----------
