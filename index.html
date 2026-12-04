@@ -808,10 +808,10 @@ function drawHome(g,c){
 function endCam(){ const land=W>H*1.15, d=15, fit=land?16.5:13.4, f=W*d/fit;
   const c={x:HOME.x0+(land?HOME.w/2:7.3), y:1.5, z:HOME.z-d, f, cx:W/2}; c.hy=H*(W>H*1.15?.66:.62)-c.y*f/d; return c; }
 const PAN_T=2.3, PAN_RESULT=6.2;
-// then, while they cheer, push in on the family (kept wide enough that all four and the winner fit)
+// then, while they cheer, push in tight on the family so their faces read: frame ~3.4 m (the five, arms up, plus the winner)
 const FAM_X=()=>HOME.x0+7.6, FAM_Z=()=>HOME.z-1.1;
-function zoomCam(){ const b=endCam(), f=b.f, d=Math.max(1.75*f/(.42*H), 5.2*f/(.96*W)), y=1.25;
-  const c={x:FAM_X()-.05, y, z:FAM_Z()-d, f, cx:W/2}; c.hy=H*(W>H*1.15?.8:.74)-y*f/d; return c; }
+function zoomCam(){ const b=endCam(), f=b.f, d=Math.max(2.1*f/(.62*H), 3.4*f/(.97*W)), y=1.3;
+  const c={x:FAM_X()-.17, y, z:FAM_Z()-d, f, cx:W/2}; c.hy=H*(W>H*1.15?.8:.74)-y*f/d; return c; }
 const camLerp=(a,b,e)=>({x:lerp(a.x,b.x,e), y:lerp(a.y,b.y,e), z:lerp(a.z,b.z,e), f:lerp(a.f,b.f,e), hy:lerp(a.hy,b.hy,e), cx:W/2});
 function panCam(e,z){ const c=camLerp(S.pan.from,endCam(),e); return z>0?camLerp(c,zoomCam(),z):c; }
 const ZOOM_T0=PAN_T+.15+.45, ZOOM_T=1.7;
@@ -875,7 +875,7 @@ function drawFan(g,o,x,feet,H0,t){
 }
 function familyItems(g,items){
   const t=S.pan.t, cx=FAM_X(), z=FAM_Z();
-  const OFF=[-1.85,-1.12,-.5,.55,1.28];
+  const OFF=[-1.48,-.94,-.42,.5,1.06];
   [2,0,1,4,3].forEach((fi,i)=>{ const x=cx+OFF[i], zz=z+(i%2?.25:0);
     items.push({z:zz, f:()=>{ const b=proj(cam,x,0,zz); drawFan(g,FAMILY[fi],b.x,b.y,1.75*b.s,t); }}); });
   const p=S.pan.p; if(p){ const kz=z-.8;
@@ -1049,7 +1049,7 @@ function startPan(w){
   S.pan={t:0, w, p: S.mode==='target'?S.A:(w==='A'?S.A:S.B), cheered:false, shown:false,
     key: cam===CAMS.shoot?'s':'k', from:{x:cam.x,y:cam.y,z:cam.z,f:cam.f,hy:cam.hy}};
   DOGS.forEach((d,i)=>{ if(d.plan){ d.x=d.plan.x; d.z=d.plan.z; d.plan=null; }
-    d.state='trot'; d.speed=4.4; d.guard=false; d.target=null; d.party=true; routeTo(d,{x:HOME.x0+(i?9.75:5.4), z:HOME.z-1.25}); });
+    d.state='trot'; d.speed=4.4; d.guard=false; d.target=null; d.party=true; routeTo(d,{x:FAM_X()+(i?.82:-1.2), z:FAM_Z()-.7}); });
   $('hud').classList.add('hidden'); toastHide();
 }
 function updatePan(dt){ const q=S.pan; if(!q) return; q.t+=dt;
