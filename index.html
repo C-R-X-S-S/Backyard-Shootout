@@ -143,6 +143,17 @@ h2{margin:0;font-weight:900;font-style:italic;font-size:clamp(26px,7vw,40px);let
 #toast .t1{font-weight:900;font-style:italic;font-size:clamp(46px,14vw,96px);line-height:1;letter-spacing:-.01em;-webkit-text-stroke:4px var(--navy);
   paint-order:stroke fill;text-shadow:0 7px 0 var(--navy),0 12px 30px rgba(0,0,0,.4);text-transform:uppercase}
 #toast .t2{margin-top:10px;display:inline-block;background:rgba(18,26,61,.85);font-weight:900;font-size:14px;padding:6px 14px;border-radius:20px;letter-spacing:.06em}
+/* speech bubble: a family member calls out from the right edge */
+#say{position:absolute;right:0;top:57%;display:flex;align-items:center;gap:8px;pointer-events:none;transform:translateX(115%);opacity:0;z-index:6}
+#say.show{animation:sayIn 2.6s cubic-bezier(.2,1.25,.4,1) forwards}
+#say .txt{position:relative;background:#fff;color:var(--navy);font-weight:900;font-size:clamp(17px,4.8vw,26px);line-height:1.1;padding:10px 15px;border-radius:18px;
+  box-shadow:0 6px 18px rgba(0,0,0,.28);border:3px solid var(--navy);white-space:nowrap}
+#say .txt:after{content:'';position:absolute;right:-13px;top:50%;margin-top:-9px;border:9px solid transparent;border-left:13px solid var(--navy);border-right:0}
+#say .txt:before{content:'';position:absolute;right:-8px;top:50%;margin-top:-6px;border:6px solid transparent;border-left:9px solid #fff;border-right:0;z-index:1}
+#say .who{display:flex;flex-direction:column;align-items:center;margin-right:10px}
+#say .av{width:clamp(54px,14vw,74px);height:clamp(54px,14vw,74px);border-radius:50%;background:#fff center/cover;border:3px solid var(--navy);box-shadow:0 4px 12px rgba(0,0,0,.3)}
+#say .nm{margin-top:3px;background:var(--navy);color:#fff;font-weight:900;font-size:12px;padding:2px 9px;border-radius:10px;letter-spacing:.04em}
+@keyframes sayIn{0%{transform:translateX(115%);opacity:0}14%{transform:translateX(0);opacity:1}86%{transform:translateX(0);opacity:1}100%{transform:translateX(115%);opacity:0}}
 #toast.show{animation:toastIn 1.9s cubic-bezier(.2,1.4,.4,1) forwards}
 #toast.good .t1{color:var(--yellow)}
 #toast.bad .t1{color:#fff}
@@ -229,6 +240,7 @@ h2{margin:0;font-weight:900;font-style:italic;font-size:clamp(26px,7vw,40px);let
   <div class="mid" id="midLbl">ROUND 1</div>
   <div id="banner"><div class="b1" id="bn1"></div><div class="b2" id="bn2"></div></div>
   <div id="toast"><div class="t1" id="ts1"></div><div class="t2" id="ts2"></div></div>
+  <div id="say"><div class="txt" id="sayTxt"></div><div class="who"><div class="av" id="sayAv"></div><div class="nm" id="sayNm"></div></div></div>
   <div id="hint" class="hidden"></div>
   <div id="kickInfo"></div>
   <button id="pauseBtn" aria-label="Pause">❚❚</button>
@@ -1063,6 +1075,8 @@ function startPan(w){
 function updatePan(dt){ const q=S.pan; if(!q) return; q.t+=dt;
   if(!q.cheered && q.t>PAN_T*.85){ q.cheered=true; sfx('cheer'); setTimeout(()=>sfx('cheer'),650); confetti(150); buzz([40,60,40,60,80]); }
   if(!q.shown && q.t>PAN_RESULT && S.screen==='game'){ q.shown=true; showResult(q.w); } }
+function say(name,img,text){ const el=$('say'); if(!el) return; $('sayTxt').textContent=text; $('sayNm').textContent=name;
+  $('sayAv').style.backgroundImage=`url(${img})`; el.classList.remove('show'); void el.offsetWidth; el.classList.add('show'); }
 function toastHide(){ const el=$('toast'); if(el) el.className=''; }
 
 // ---------- user shot ----------
@@ -1159,7 +1173,7 @@ function resolve(type){
 if(type==='dogblock' && S.dogBlocker){ title=`${S.dogBlocker.name} blocks!`; sub='🐾 Good dog!'; good=true; }
   if(type==='dogscore' && S.dogScorer){ title=`${S.dogScorer.name} scores!`; sub='🐾 Too slow! Kick lost'; good=true; shake=.2; }
   toast(title,sub,good);
-  if(scored){ shake=.35; dogZoomies(); if(S.shooterP && S.shooterP.id==='rocket') voice('brixton',.45); else setTimeout(()=>sfx('bark'),250); }
+  if(scored){ shake=.35; dogZoomies(); if(S.shooterP && S.shooterP.id==='rocket'){ voice('brixton',.45); setTimeout(()=>say('Pa',paImg.src,'Good Shot Brixton!'),350); } else setTimeout(()=>sfx('bark'),250); }
   if(good){ setTimeout(()=>sfx('cheer'),scored?80:0); confetti(scored?90:50); buzz([30,40,30]); } else setTimeout(()=>sfx('groan'),150);
   updateHUD();
 }
