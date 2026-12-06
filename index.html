@@ -58,6 +58,7 @@ h2{margin:0;font-weight:900;font-style:italic;font-size:clamp(26px,7vw,40px);let
 .card{position:relative;flex:0 0 calc((100% - 30px)/3.3);min-width:0;scroll-snap-align:start;background:#fff;color:var(--navy);border-radius:18px;padding:12px 8px 10px;text-align:center;cursor:pointer;
   box-shadow:0 5px 0 #b9c4e2,0 10px 20px rgba(0,0,0,.25);border:3px solid transparent;transition:transform .12s}
 .card:active{transform:scale(.97)}
+.card{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
 .card.sel{border-color:var(--yellow);background:#fffbe8;box-shadow:0 5px 0 var(--yellow2),0 0 0 4px rgba(255,210,63,.35),0 10px 20px rgba(0,0,0,.25)}
 .card.dis{opacity:.45}
 .card .face{background-color:#fff;width:min(84px,19vw);height:min(84px,19vw);margin:0 auto 6px;border-radius:50%;background-size:cover;background-position:center;
@@ -450,6 +451,12 @@ h2{margin:0;font-weight:900;font-style:italic;font-size:clamp(26px,7vw,40px);let
   </div>
 </div>
 
+<div class="modal hidden" id="cardMenu"><div class="box">
+  <div class="t" id="cmTitle">Player</div>
+  <button class="btn" id="cmEdit">✏️ Edit player</button>
+  <button class="btn ghost" id="cmDelete" style="background:#e5383b;color:#fff">🗑️ Delete player</button>
+  <button class="btn ghost" id="cmCancel" style="background:#e3e7f2;color:#0d1430">Cancel</button>
+</div></div>
 <div class="modal hidden" id="nameModal"><div class="box">
   <div class="t">Player name</div>
   <input id="nameInput" maxlength="12" autocomplete="off" enterkeyhint="done">
@@ -481,7 +488,7 @@ const PLAYERS = [
   {id:'rookie', name:'Matix', num:'½', hair:'#8a5a34', hair2:'#6d4426', skin:'#e6bca6', neck:'#c49f8b', chin:.84, collar:'#0c1030', shirt:'#1b2258', shirt2:'#3546b8', shorts:'#151a40', socks:'#151a40', shoes:'#2a2a2a',
    height:0.98, headR:.22, power:58, accuracy:74, curve:62, keeping:68, trait:'Tiny but fearless. Keepers go easy on him.'},
   // permanent grown-up: his cut-out face on white, everything turned up to 11 (see isJeff)
-  {id:'jeff', name:'Uncle Jeff', num:'11', hair:'#9a7652', hair2:'#7d5e40', skin:'#dd9a82', neck:'#b67a64', chin:.86, collar:'#6e0d10', shirt:'#d62828', shirt2:'#a4161a', shorts:'#16181d', socks:'#d62828', shoes:'#16181d',
+  {id:'jeff', name:'Uncle Jeff', num:'777', hair:'#9a7652', hair2:'#7d5e40', skin:'#dd9a82', neck:'#b67a64', chin:.86, collar:'#6e0d10', shirt:'#d62828', shirt2:'#a4161a', shorts:'#16181d', socks:'#d62828', shoes:'#16181d',
    height:1.62, headR:.17, power:110, accuracy:110, curve:110, keeping:110, trait:'These go to eleven. 🔥'},
 ];
 const byId = id => PLAYERS.find(p => p.id === id);
@@ -647,12 +654,18 @@ function fitCam(c){
   f=Math.min(f,(land?.6:.88)*W*d1/GOAL_W);
   c.f=f; c.cx=W/2; c.hy=yBall-c.y*f/d2;
 }
+const typing=()=>{ const a=document.activeElement; return !!(a && /^(INPUT|TEXTAREA)$/.test(a.tagName)); };
+function viewH(){ return Math.max(window.innerHeight, document.documentElement.clientHeight||0); }
 function resize(){
-  DPR=Math.min(window.devicePixelRatio||1,2); W=window.innerWidth; H=window.innerHeight;
+  if(window.scrollX||window.scrollY) window.scrollTo(0,0);   // iOS can leave the page scrolled after the keyboard closes
+  DPR=Math.min(window.devicePixelRatio||1,2); W=window.innerWidth; H=viewH();
   cv.width=Math.round(W*DPR); cv.height=Math.round(H*DPR); cv.style.width=W+'px'; cv.style.height=H+'px';
   fitCam(CAMS.shoot); fitCam(CAMS.keep); bgCache={};
 }
 window.addEventListener('resize',resize);
+window.addEventListener('orientationchange',()=>setTimeout(resize,300));
+document.addEventListener('focusout',()=>setTimeout(()=>{ if(!typing()) resize(); },350));   // keyboard closed
+if(window.visualViewport) visualViewport.addEventListener('resize',()=>{ if(!typing()) resize(); });
 const proj=(c,x,y,z)=>{ const d=Math.max(z-c.z,.05), s=c.f/d; return {x:c.cx+(x-c.x)*s, y:c.hy-(y-c.y)*s, s}; };
 const unproj=(c,sx,sy,z)=>{ const d=z-c.z; return {x:c.x+(sx-c.cx)*d/c.f, y:c.y+(c.hy-sy)*d/c.f}; };
 
@@ -1073,6 +1086,7 @@ function decided(){
 }
 function startMatch(){
   S.res={A:[],B:[]}; S.target={score:0,shots:0,streak:0,rings:[]}; shotsSinceDog=0; S.outcome=null; S.paused=false; S.pan=null; burns=[];
+  if(document.activeElement&&document.activeElement.blur) document.activeElement.blur(); resize();
   showScreen('game'); $('hud').classList.remove('hidden'); updateHUD(); sfx('whistle');
   nextTurn(true);
 }
@@ -1255,6 +1269,7 @@ let last=performance.now();
 function frame(now){
   requestAnimationFrame(frame);
   let dt=Math.min(.05,(now-last)/1000); last=now;
+  if((window.innerWidth!==W || viewH()!==H) && !typing()) resize();   // safety net: never leave a stale-sized canvas
   if(S.paused) { render(); return; }
   clock+=dt; S.phaseT+=dt; if(S.pan) updatePan(dt);
   // time scale eases back after outcome
@@ -1470,7 +1485,7 @@ function drawKidBack(g,p,fx,fy,sc,anim){
   // torso + number
   g.fillStyle=p.shirt; g.beginPath(); g.moveTo(X(-.16),Y(.64)); g.lineTo(X(.16),Y(.64)); g.lineTo(X(.14),Y(.39)); g.lineTo(X(-.14),Y(.39)); g.closePath(); g.fill();
   g.fillStyle=p.numCol||(p.shirt===('#ffd21f')?'#1f4fd1':'#ffd23f'); g.textAlign='center'; g.textBaseline='middle';
-  g.font=`900 ${Math.round(.15*h)}px system-ui,sans-serif`; g.fillText(String(p.num),X(0),Y(.48));
+  g.font=`900 ${Math.round((String(p.num).length>2?.11:.15)*h)}px system-ui,sans-serif`; g.fillText(String(p.num),X(0),Y(.48));
   if(h>140){ g.font=`900 ${Math.round(.045*h)}px system-ui,sans-serif`; g.fillText(p.name.toUpperCase(),X(0),Y(.58)); }
   // head (back): hair
   g.fillStyle=p.skin; g.fillRect(X(-.04),Y(.67),.08*h,.06*h);
@@ -1853,7 +1868,8 @@ function renderCards(){
     const st=isJeff(p)?(l=>`<div class="stat x11"><b>${l}<em>11</em></b><i><u></u></i></div>`):(l,v)=>`<div class="stat"><b>${l}</b><i><u style="width:${v}%"></u></i></div>`;
     d.innerHTML=`${badge}<div class="face" style="background-image:url(${FACES[p.id]})"></div><div class="nm"><span>${esc(p.name)} <small style="opacity:.55">#${p.num}</small></span><button class="edit" aria-label="Rename">✏️</button></div>
       <div class="trait">${p.trait}</div>${st('Power',p.power)}${st('Accuracy',p.accuracy)}${st('Curve',p.curve)}${st('Keeping',p.keeping)}`;
-    d.onclick=e=>{ sfx('click');
+    holdable(d,p);
+    d.onclick=e=>{ if(d._held){ d._held=false; return; } sfx('click');
       if(e.target.closest('.edit')){ if(p.custom) openEditor(p); else openName(p); return; }
       if(S.mode==='pnp'){ if(sel.p1===p.id) sel.p1=null; else if(sel.p2===p.id) sel.p2=null; else if(!sel.p1) sel.p1=p.id; else if(!sel.p2) sel.p2=p.id; else sel.p2=p.id; }
       else { sel.me=p.id; if(sel.opp===p.id) sel.opp='rnd'; }
@@ -1876,6 +1892,21 @@ function syncSeg(){ ['diffSeg','diffSeg2'].forEach(id=>$(id).querySelectorAll('b
 ['diffSeg','diffSeg2'].forEach(id=>$(id).addEventListener('click',e=>{ const b=e.target.closest('button'); if(!b) return; settings.diff=+b.dataset.d; saveSettings(); syncSeg(); sfx('click'); }));
 
 let nameTarget=null;
+// long-press a card → Edit / Delete menu
+function holdable(d,p){
+  let t=null, x0=0, y0=0;
+  const stop=()=>{ clearTimeout(t); t=null; };
+  d.addEventListener('pointerdown',e=>{ if(e.target.closest('.edit')) return; x0=e.clientX; y0=e.clientY; stop();
+    t=setTimeout(()=>{ t=null; d._held=true; if(navigator.vibrate) navigator.vibrate(15); openCardMenu(p); setTimeout(()=>{ d._held=false; },700); },500); });
+  d.addEventListener('pointermove',e=>{ if(t && Math.hypot(e.clientX-x0,e.clientY-y0)>10) stop(); });   // scrolling the row, not holding
+  ['pointerup','pointercancel','pointerleave'].forEach(k=>d.addEventListener(k,stop));
+  d.addEventListener('contextmenu',e=>e.preventDefault());
+}
+let menuP=null;
+function openCardMenu(p){ menuP=p; sfx('click');
+  $('cmTitle').textContent=p.name; $('cmEdit').textContent=p.custom?'✏️ Edit player':'✏️ Rename';
+  $('cmDelete').classList.toggle('hidden',!p.custom); $('cardMenu').classList.remove('hidden'); }
+const closeCardMenu=()=>$('cardMenu').classList.add('hidden');
 function openName(p){ nameTarget=p; $('nameInput').value=p.name; $('nameModal').classList.remove('hidden'); setTimeout(()=>$('nameInput').focus(),50); }
 function saveName(){ const v=$('nameInput').value.trim().slice(0,12); if(v&&nameTarget){ nameTarget.name=v; savedNames[nameTarget.id]=v; store.set('names',savedNames); } $('nameModal').classList.add('hidden'); renderCards(); }
 $('nameSave').onclick=saveName; $('nameInput').addEventListener('keydown',e=>{ if(e.key==='Enter') saveName(); });
@@ -1998,12 +2029,17 @@ $('edSave').onclick=()=>{
   if(S.mode==='pnp'){ if(!sel.p1) sel.p1=id; else if(!sel.p2 && sel.p1!==id) sel.p2=id; } else sel.me=id;
   showScreen('select'); renderCards(); requestAnimationFrame(()=>{ const c=$('cards'); c.scrollLeft=c.scrollWidth; });
 };
-$('edDelete').onclick=()=>{ const r=customRecs.find(x=>x.id===ed.id); if(!r || !confirm(`Delete ${r.name}? This can't be undone.`)) return;
+$('cmCancel').onclick=closeCardMenu;
+$('cardMenu').addEventListener('click',e=>{ if(e.target.id==='cardMenu') closeCardMenu(); });
+$('cmEdit').onclick=()=>{ const p=menuP; closeCardMenu(); if(!p) return; if(p.custom) openEditor(p); else openName(p); };
+$('cmDelete').onclick=()=>{ const p=menuP; closeCardMenu(); if(p&&p.custom) deleteCustom(p.id); };
+$('edDelete').onclick=()=>deleteCustom(ed.id);
+function deleteCustom(id){ const r=customRecs.find(x=>x.id===id); if(!r || !confirm(`Delete ${r.name}? This can't be undone.`)) return;
   customRecs=customRecs.filter(x=>x.id!==r.id); saveCustomRecs(); const i=PLAYERS.findIndex(q=>q.id===r.id); if(i>=0) PLAYERS.splice(i,1);
   delete FACES[r.id]; delete faceImg[r.id];
   if(store.get('lastMe')===r.id) store.set('lastMe','ace');
   ['me','p1','p2','opp'].forEach(k=>{ if(sel[k]===r.id) sel[k]= k==='me'?'ace':k==='opp'?'rnd':null; });
-  sfx('click'); showScreen('select'); renderCards(); };
+  sfx('click'); showScreen('select'); renderCards(); }
 
 function beginFromSelect(){
   if(S.mode==='pnp'){ if(!(sel.p1&&sel.p2)) return; S.A=byId(sel.p1); S.B=byId(sel.p2); const ks=PLAYERS.filter(p=>p.id!==sel.p1&&p.id!==sel.p2&&!isJeff(p)), ko=ks.filter(p=>!p.custom); S.K=(ko.length?ko:ks)[Math.random()*(ko.length||ks.length)|0]; }
