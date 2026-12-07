@@ -45,6 +45,9 @@ button{font:inherit;color:inherit}
 .btn small{display:block;font-size:11px;letter-spacing:.06em;opacity:.7;font-weight:800;text-transform:none}
 .btn .ico{font-size:22px}
 .btn .txt{display:flex;flex-direction:column;align-items:flex-start;line-height:1.1}
+.btn .pp{margin-left:auto;flex:none;font-size:10.5px;letter-spacing:.06em;font-weight:900;padding:5px 8px;border-radius:10px;background:rgba(13,20,48,.12);color:inherit;opacity:.75;white-space:nowrap}
+.btn.two .pp{background:#ff4d5e;color:#fff;opacity:1;font-size:12px;padding:6px 10px;box-shadow:0 2px 0 rgba(0,0,0,.25)}
+.btn.two .ico{font-size:26px}
 .row{display:flex;gap:10px;width:100%;max-width:360px}
 .row > *{flex:1}
 
@@ -269,9 +272,9 @@ h2{margin:0;font-weight:900;font-style:italic;font-size:clamp(26px,7vw,40px);let
   <div class="logo"><span class="l1">BACKYARD</span><span class="l2">SHOOTOUT</span></div>
   <div class="tag">⚽ Swipe. Curl. Score. Save. ⚽</div>
   <div class="stack" style="margin-top:8px">
-    <button class="btn" data-mode="cpu"><span class="ico">🏆</span><span class="txt">Shootout<small>5 kicks each vs the computer</small></span></button>
-    <button class="btn alt" data-mode="pnp"><span class="ico">📱</span><span class="txt">Pass &amp; Play<small>2 players, one phone</small></span></button>
-    <button class="btn alt" data-mode="target"><span class="ico">🎯</span><span class="txt">Target Challenge<small>10 balls · hit the rings</small></span></button>
+    <button class="btn" data-mode="cpu"><span class="ico">🏆</span><span class="txt">Shootout<small>5 kicks each vs the computer</small></span><span class="pp">1 PLAYER</span></button>
+    <button class="btn alt two" data-mode="pnp"><span class="ico">👥</span><span class="txt">Pass &amp; Play<small>Take turns on one phone</small></span><span class="pp">2 PLAYERS</span></button>
+    <button class="btn alt" data-mode="target"><span class="ico">🎯</span><span class="txt">Target Challenge<small>10 balls · hit the rings</small></span><span class="pp">1 PLAYER</span></button>
     <div class="row2"><button class="btn ghost" id="btnHelp">📖 How to Play</button><button class="btn ghost" id="btnSettings">⚙️ Settings</button></div>
   </div>
   <div style="flex:1 1 0;min-height:10px"></div>
@@ -1896,8 +1899,8 @@ function updateHUD(){
 let sel={me:null, opp:'rnd', p1:null, p2:null};
 function openSelect(mode){
   S.mode=mode; showScreen('select');
-  $('selSub').textContent={cpu:'Shootout vs CPU',pnp:'Pass & Play',target:'Target Challenge'}[mode];
-  $('selTitle').textContent=mode==='pnp'?'Pick 2 shooters':'Choose your player';
+  $('selSub').textContent={cpu:'Shootout vs CPU',pnp:'👥 2 Players · Pass & Play',target:'Target Challenge'}[mode];
+  $('selTitle').textContent=mode==='pnp'?'Player 1 & Player 2, pick!':'Choose your player';
   $('oppLbl').classList.toggle('hidden',mode!=='cpu'); $('opps').classList.toggle('hidden',mode!=='cpu');
   $('diffLbl').classList.toggle('hidden',mode==='target'); $('diffSeg').classList.toggle('hidden',mode==='target');
   sel={me:byId(store.get('lastMe','ace'))?store.get('lastMe','ace'):'ace', opp:'rnd', p1:null, p2:null};
